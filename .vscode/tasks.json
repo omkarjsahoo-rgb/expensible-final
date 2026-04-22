@@ -1,0 +1,18 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run Flask App",
+			"type": "shell",
+			"command": "c:/Users/omkar/OneDrive/Desktop/Expensible/.venv/Scripts/python.exe",
+			"args": [
+				"app/app.py"
+			],
+			"isBackground": true,
+			"problemMatcher": [
+				"$python"
+			],
+			"group": "test"
+		}
+	]
+}

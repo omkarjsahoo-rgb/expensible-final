@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="max-w-2xl mx-auto p-4">
+        <h1 class="text-3xl font-bold mb-4 text-center">Expense Tracker</h1>
+        <form action="/add" method="post" class="bg-white p-4 rounded shadow mb-6 flex flex-wrap gap-2 items-end">
+            <input name="title" required placeholder="Title" class="border p-2 rounded flex-1" />
+            <input name="amount" required type="number" step="0.01" placeholder="Amount" class="border p-2 rounded w-28" />
+            <input name="category" required placeholder="Category" class="border p-2 rounded w-32" />
+            <input name="date" required type="date" class="border p-2 rounded w-36" />
+            <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">Add</button>
+        </form>
+        <div class="bg-white p-4 rounded shadow mb-6">
+            <h2 class="text-xl font-semibold mb-2">Expenses</h2>
+            <table class="w-full text-left">
+                <thead>
+                    <tr>
+                        <th class="py-1">Title</th>
+                        <th class="py-1">Amount</th>
+                        <th class="py-1">Category</th>
+                        <th class="py-1">Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in expenses %}
+                    <tr class="border-t">
+                        <td class="py-1">{{ e[1] }}</td>
+                        <td class="py-1">₹{{ '%.2f'|format(e[2]) }}</td>
+                        <td class="py-1">{{ e[3] }}</td>
+                        <td class="py-1">{{ e[4] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="bg-white p-4 rounded shadow">
+            <h2 class="text-xl font-semibold mb-2">Expenses by Category</h2>
+            <canvas id="expenseChart" height="120"></canvas>
+        </div>
+    </div>
+    <script>
+        const chartData = {{ chart_data|tojson }};
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: chartData.map(x => x[0]),
+                datasets: [{
+                    data: chartData.map(x => x[1]),
+                    backgroundColor: [
+                        '#60a5fa', '#f87171', '#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#38bdf8'
+                    ],
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

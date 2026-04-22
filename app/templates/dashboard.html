@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="max-w-4xl mx-auto p-4">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-3xl font-bold">Expense Tracker</h1>
+            <div class="text-sm">
+                Hello, <span class="font-semibold">{{ username }}</span> | 
+                <a href="/logout" class="text-blue-500 hover:underline">Logout</a>
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="mb-4 p-3 rounded {% if category == 'danger' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Income Section -->
+        <div class="bg-white p-4 rounded shadow mb-6">
+            <h2 class="text-xl font-semibold mb-3">Monthly Income</h2>
+            <form action="/set-income" method="post" class="flex gap-2 items-center">
+                <span class="text-lg">₹</span>
+                <input name="monthly_income" type="number" step="0.01" value="{{ monthly_income }}" 
+                       class="border p-2 rounded w-48" placeholder="Enter monthly income" />
+                <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
+                    Set Income
+                </button>
+            </form>
+            <div class="mt-2 text-sm text-gray-600">
+                Current: <span class="font-semibold">₹{{ "%.2f"|format(monthly_income) }}</span>
+            </div>
+        </div>
+
+        <!-- Income vs Expenses Chart -->
+        <div class="bg-white p-4 rounded shadow mb-6">
+            <h2 class="text-xl font-semibold mb-3">Income vs Expenses</h2>
+            <div class="h-64">
+                <canvas id="barChart"></canvas>
+            </div>
+            <div class="mt-4 flex justify-around text-center">
+                <div>
+                    <div class="text-gray-600">Income</div>
+                    <div class="text-2xl font-bold text-green-600">₹{{ "%.2f"|format(monthly_income) }}</div>
+                </div>
+                <div>
+                    <div class="text-gray-600">Expenses</div>
+                    <div class="text-2xl font-bold text-red-600">₹{{ "%.2f"|format(total_expenses) }}</div>
+                </div>
+                <div>
+                    <div class="text-gray-600">Balance</div>
+                    <div class="text-2xl font-bold {% if monthly_income - total_expenses >= 0 %}text-green-600{% else %}text-red-600{% endif %}">
+                        ₹{{ "%.2f"|format(monthly_income - total_expenses) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Expense Form -->
+        <div class="bg-white p-4 rounded shadow mb-6">
+            <h2 class="text-xl font-semibold mb-3">Add Expense</h2>
+            <form action="/add-expense" method="post" class="flex flex-wrap gap-2 items-end">
+                <input name="title" required placeholder="Title" class="border p-2 rounded flex-1 min-w-32" />
+                <input name="amount" required type="number" step="0.01" placeholder="Amount" class="border p-2 rounded w-28" />
+                <input name="category" required placeholder="Category" class="border p-2 rounded w-32" />
+                <input name="date" required type="date" class="border p-2 rounded w-36" />
+                <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+                    Add
+                </button>
+            </form>
+        </div>
+
+        <!-- Expenses Table -->
+        <div class="bg-white p-4 rounded shadow mb-6">
+            <h2 class="text-xl font-semibold mb-3">Your Expenses</h2>
+            {% if expenses %}
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="border-b">
+                        <th class="py-2">Title</th>
+                        <th class="py-2">Amount</th>
+                        <th class="py-2">Category</th>
+                        <th class="py-2">Date</th>
+                        <th class="py-2">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in expenses %}
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="py-2">{{ e[2] }}</td>
+                        <td class="py-2">₹{{ "%.2f"|format(e[3]) }}</td>
+                        <td class="py-2">{{ e[4] }}</td>
+                        <td class="py-2">{{ e[5] }}</td>
+                        <td class="py-2">
+                            <a href="/delete-expense/{{ e[0] }}" class="text-red-500 hover:underline" onclick="return confirm('Delete this expense?')">
+                                Delete
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-gray-500">No expenses yet. Add your first expense above!</p>
+            {% endif %}
+        </div>
+
+        <!-- Category Chart -->
+        <div class="bg-white p-4 rounded shadow">
+            <h2 class="text-xl font-semibold mb-3">Expenses by Category</h2>
+            {% if chart_data %}
+            <div class="h-64">
+                <canvas id="categoryChart"></canvas>
+            </div>
+            {% else %}
+            <p class="text-gray-500">No expense data to display.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // Bar Chart - Income vs Expenses
+        const barCtx = document.getElementById('barChart').getContext('2d');
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Income', 'Expenses'],
+                datasets: [{
+                    label: 'Amount (₹)',
+                    data: [{{ monthly_income }}, {{ total_expenses }}],
+                    backgroundColor: ['#34d399', '#f87171'],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+
+        // Category Doughnut Chart
+        {% if chart_data %}
+        const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+        new Chart(categoryCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {{ chart_data|map(attribute=0)|list|tojson }},
+                datasets: [{
+                    data: {{ chart_data|map(attribute=1)|list|tojson }},
+                    backgroundColor: [
+                        '#60a5fa', '#f87171', '#34d399', '#fbbf24', '#a78bfa', '#f472b6', '#38bdf8'
+                    ],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        {% endif %}
+    </script>
+</body>
+</html>
